@@ -48,6 +48,15 @@ Views.ciclos = function () {
     return `<td class="num">${fmt(v)}${delta}</td>`;
   };
 
+  const resumenFinanciero = `
+    <div class="card finance-card">
+      <h2>Historial financiero de todos los ciclos</h2>
+      <div class="rows">
+        ${cis.map(ci => { const resultado = ci.c.ingresosVentas - ci.c.total; return `<div><span><b>${esc(ci.l.nombre)}</b><small class="sub">${fecha(ci.l.fechaInicio)}${ci.l.fechaFin ? ' · ' + fecha(ci.l.fechaFin) : ' · En curso'}</small></span><span class="num" style="text-align:right"><b>${usd(ci.c.total)}</b><small class="sub">Ingresos ${usd(ci.c.ingresosVentas)} · Resultado ${resultado < 0 ? '−' : ''}${usd(Math.abs(resultado))}</small></span></div>`; }).join('')}
+      </div>
+      <p class="hint">El resultado es ingresos por ventas registradas menos costos imputados al ciclo. No sustituye un estado contable ni incluye obligaciones tributarias.</p>
+    </div>`;
+
   const tabla = `
     <div class="card">
       <h2>Comparativo de ciclos</h2>
@@ -88,6 +97,7 @@ Views.ciclos = function () {
   return `<div class="stack">
     <div class="titleblock"><div><div class="eyebrow">Estadística</div><h1>Ciclos</h1></div></div>
     ${UI.notice('info', 'info', 'Compara cada lote con el anterior y recibe sugerencias para el siguiente: por ejemplo, si diste poco alimento y los cerdos subieron lento, la app te avisa que debes subir la ración.')}
+    ${resumenFinanciero}
     ${tabla}
     ${detalle}
   </div>`;

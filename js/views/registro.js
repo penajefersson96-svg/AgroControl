@@ -121,7 +121,7 @@ Views.tabRacion = function (l) {
   const form = comidas.length ? `
     <form data-form="racion" class="card form" autocomplete="off">
       <h2>Programar ración por etapa</h2>
-      <div class="hint">Configura cuánto come el cochino en cada etapa. La app convierte los kilos a fracciones de saco de 40 kg automáticamente.</div>
+      <div class="hint">Indica los kg que come cada animal por día. AgroControl multiplica esa cantidad por los animales vivos y descuenta el total diario del inventario. Puedes cambiar el valor en cualquier momento.</div>
       <div class="f"><span class="label">Etapa de crecimiento</span>
         <select name="etapaRacion" class="field">${UI.options(etapasOpts, String(c.etapaActual.etapaNum))}</select></div>
       <div class="f"><span class="label">Alimento (del inventario)</span>

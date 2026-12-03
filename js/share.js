@@ -50,9 +50,9 @@ const Share = {
       t.push(`"${l.notasCalidad}"`);
     }
 
-        t.push(`━━━━━━━━━━━━━━━━━━━━`);
-    t.push(`📊 *Generado con AgroControl*`);
-
+    const url = location.protocol.startsWith('http') ? `\n📲 ${location.origin}${location.pathname}` : '';
+    t.push(`━━━━━━━━━━━━━━━━━━━━`);
+    t.push(`📊 *Generado con AgroControl Cerdos*${url}`);
     return t.join('\n');
   },
 

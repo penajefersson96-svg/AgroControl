@@ -1,12 +1,17 @@
 {
+  "id": "./index.html",
   "name": "AgroControl",
   "short_name": "AgroControl",
-  "description": "Control de costos, ración diaria e inventario para criadores de cerdos",
+  "description": "Control de costos, alimentación e inventario para criadores de cerdos",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "portrait",
-  "background_color": "#f3f5f4",
+  "background_color": "#0b3029",
   "theme_color": "#0f5c4d",
   "icons": [
     {
@@ -22,10 +27,10 @@
       "purpose": "any"
     },
     {
-      "src": "icons/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

@@ -8,13 +8,26 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <title>AgroControl</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <link rel="icon" type="image/png" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <meta name="apple-mobile-web-app-title" content="AgroControl" />
   <!-- Estilos: archivo aparte, sin dependencias externas (funciona 100% offline) -->
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 
 <body>
+  <div id="splash" class="splash" role="status" aria-label="Iniciando AgroControl">
+    <img class="splash-art" src="images/splash-agrocontrol.webp" alt="AgroControl: tu granja en tus manos" fetchpriority="high">
+    <div class="splash-progress-panel">
+      <div class="splash-loading-label">Preparando tu granja...</div>
+      <div class="splash-progress-track"><i id="splash-progress-fill"></i></div>
+      <div class="splash-progress-meta"><span id="splash-progress-message">Iniciando AgroControl</span><b id="splash-progress-value">0%</b></div>
+    </div>
+  </div>
+  <div id="update-banner" class="update-banner" hidden>
+    <span>Hay una nueva versión de AgroControl lista.</span>
+    <button class="btn primary sm" data-action="updateNow">Actualizar</button>
+  </div>
   <!-- Cabecera fija: marca, tasa BCV y selector de registro activo -->
   <header class="topbar">
     <div class="wrap" id="header"></div>
@@ -28,14 +41,17 @@
 
   <!-- Contenedores de modal y aviso -->
   <div id="modal-root"></div>
+  <div id="tour-root"></div>
   <div id="toast" class="toast" role="status" hidden></div>
 
   <!-- ===== JavaScript: un archivo por responsabilidad. El orden importa. ===== -->
   <script src="js/utils.js"></script>
   <script src="js/icons.js"></script>
   <script src="js/store.js"></script>
+  <script src="js/rate.js"></script>
   <script src="js/calc.js"></script>
   <script src="js/feed.js"></script>
+  <script src="js/notifications.js"></script>
   <script src="js/share.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/views/shell.js"></script>

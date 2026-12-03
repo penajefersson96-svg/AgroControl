@@ -70,16 +70,24 @@ Views.formCalidad = function(id) {
 
 Views.formTasa = function() {
   const t = Store.state.tasa;
+  const historial = (Store.state.historialTasa || []).slice().sort((a,b) => (b.fecha || '').localeCompare(a.fecha || '')).slice(0,5);
   UI.modal(`
-    <h2>Tasa del BCV</h2>
-    <p class="lead">Bolívares por 1 USD. Se usa para mostrar equivalencias en Bs y queda guardada en cada gasto.${t.fecha ? ' Última actualización: ' + fecha(t.fecha) + '.' : ''}</p>
-    <form data-form="tasa" class="form">
-      <input name="valor" type="number" inputmode="decimal" step="any" min="0" class="field big" required placeholder="0.00" value="${t.valor || ''}">
-      <div class="row2">
-        <button type="button" class="btn secondary" data-action="closeModal">Cancelar</button>
-        <button class="btn primary">Guardar</button>
-      </div>
-    </form>`);
+    <h2>Tasa oficial del BCV</h2>
+    <p class="lead">AgroControl consulta automáticamente BCV Today cuando hay conexión. La tasa se conserva en este dispositivo para trabajar sin internet.</p>
+    <div class="rate-modal-value">${t.valor ? 'Bs ' + dec(t.valor, 4) : 'Todavía sin tasa'}</div>
+    <p class="hint">Fuente: ${esc(t.fuente || 'Pendiente de consulta')} · Vigencia: ${t.fecha ? fecha(t.fecha) : '—'} · Estado: ${t.valor ? (t.metodo === 'manual' ? 'Valor manual' : 'Último valor guardado') : 'Sin datos'}${t.publicadoEn ? ' · Captura fuente: ' + new Date(t.publicadoEn).toLocaleString('es-VE') : ''}</p>
+    <button type="button" class="btn primary block" data-action="refreshRate">${Icons.get('refresh')}Actualizar tasa ahora</button>
+    <details class="rate-details"><summary>Historial reciente de tasas</summary>
+      ${historial.length ? `<div class="rows">${historial.map(x => `<div><span>${fecha(x.fecha)} · ${esc(x.fuente || 'BCV')}</span><b class="num">${bs(x.valor)}</b></div>`).join('')}</div>` : '<p class="hint">El historial comenzará a llenarse con las próximas consultas.</p>'}
+    </details>
+    <details class="rate-details"><summary>Introducir tasa manual (solo emergencia)</summary>
+      <p class="hint">Úsala únicamente si la API no responde. Se sustituirá cuando se reciba una tasa BCV válida.</p>
+      <form data-form="tasa" class="form">
+        <input name="valor" type="number" inputmode="decimal" step="any" min="0.0001" class="field big" required placeholder="Bolívares por 1 USD" value="${t.metodo === 'manual' ? t.valor : ''}">
+        <button class="btn secondary block">Guardar tasa manual</button>
+      </form>
+    </details>
+    <button type="button" class="btn ghost block" data-action="closeModal">Cerrar</button>`);
 };
 
 Views.formProducto = function(id) {

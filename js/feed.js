@@ -41,6 +41,7 @@ const Feed = {
           if (usadas < necesarias) faltante = true;
           if (usadas > 0) {
             p.stock = Math.max(0, p.stock - usadas);
+            Store.registrarMovimiento({ productoId: p.id, tipo: 'consumo_automatico', delta: -usadas, fecha: dia, unidad: p.unidad, detalle: `Ración automática · ${Calc.etapaPorDias(diasCriando).nombre}` });
             s.gastos.push({
               id: Utils.uid(), loteId: lote.id, fecha: dia, categoria: 'alimento',
               descripcion: `Ración (${Calc.etapaPorDias(diasCriando).nombre}) · ${p.nombre}`,

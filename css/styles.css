@@ -285,3 +285,46 @@ body {
 .delta.good { color: var(--ok); } .delta.bad { color: var(--crit); }
 .finding + .finding { margin-top: 8px; }
 .finding .todo { display: block; margin-top: 4px; font-weight: 650; }
+
+
+/* ---------- 9. Actualización, splash, tasa, guía y movimientos ---------- */
+ .splash { position: fixed; inset: 0; z-index: 1000; overflow: hidden; background: #063d20; color: #fff; transition: opacity .45s ease, visibility .45s ease; }
+body.app-ready .splash { opacity: 0; visibility: hidden; pointer-events: none; }
+.splash-art { width: 100%; height: 100%; display: block; object-fit: cover; object-position: center; }
+.splash-progress-panel { position: absolute; left: 0; right: 0; bottom: 0; min-height: 39vh; padding: 28px 8vw calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; justify-content: center; gap: 13px; background: linear-gradient(180deg, rgba(4,69,25,.97), #043b1c 28%, #032d16); border-top: 4px solid #8edb16; }
+.splash-loading-label { text-align: center; font-size: clamp(22px, 5vw, 30px); font-weight: 800; letter-spacing: -.5px; }
+.splash-progress-track { height: 13px; border: 2px solid #e5f7a0; border-radius: 99px; padding: 2px; background: rgba(0,0,0,.28); overflow: hidden; box-shadow: 0 0 18px rgba(166,230,20,.18); }
+.splash-progress-track i { display: block; height: 100%; width: 0%; border-radius: inherit; background: linear-gradient(90deg, #a7ed16, #48d514); box-shadow: 0 0 12px rgba(167,237,22,.7); transition: width .22s ease; }
+.splash-progress-meta { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: #e8f8d8; font-size: 12px; }
+.splash-progress-meta b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.rate-meta { font-size: 10.5px; color: var(--muted); padding: 0 2px 8px; }
+.rate-modal-value { font-size: 30px; font-weight: 750; color: var(--brand); padding: 8px 0 2px; font-variant-numeric: tabular-nums; }
+.rate-details { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
+.rate-details summary, .guide-card summary { cursor: pointer; font-weight: 650; padding: 7px 0; }
+.rate-details .rows { margin-top: 8px; }
+.notification-card { display: grid; gap: 12px; }
+.movement-mini { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 8px; display: grid; gap: 5px; font-size: 11px; color: var(--muted); }
+.movement-mini > div { display: flex; justify-content: space-between; gap: 8px; }
+.guide-card details { border-top: 1px solid var(--line); padding: 7px 0; }
+.guide-card details p { color: var(--muted); font-size: 13px; padding: 4px 0 8px; }
+.update-banner { position: sticky; top: 0; z-index: 80; background: #e7f1ee; border-bottom: 1px solid #b7d6cd; padding: 9px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+.finance-card .positive { color: var(--ok); }
+.finance-card .negative { color: var(--crit); }
+@media (max-width: 480px) { .splash-art { object-position: center top; } .splash-progress-panel { min-height: 34vh; padding-left: 7vw; padding-right: 7vw; } }
+@media (prefers-reduced-motion: reduce) { .splash-progress-track i { transition: none; } .splash { transition: none; } }
+
+/* ---------- Versión visible y recorrido guiado ---------- */
+.version-tag{font-size:9px;font-weight:750;color:var(--brand);background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:3px 6px;letter-spacing:.02em}
+#tour-root:empty{display:none}
+.tour-scrim{position:fixed;inset:0;z-index:25;background:rgba(4,20,14,.48);pointer-events:none}
+.tour-card{position:fixed;z-index:90;left:14px;right:14px;bottom:calc(82px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto;padding:18px;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 16px 48px rgba(0,0,0,.28);animation:tour-rise .22s ease-out}
+.tour-top{display:flex;justify-content:space-between;gap:12px;align-items:center;color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.08em}
+.tour-progress{height:5px;margin:10px 0 14px;border-radius:99px;overflow:hidden;background:var(--line)}
+.tour-progress i{display:block;height:100%;border-radius:inherit;background:var(--brand);transition:width .25s ease}
+.tour-card h2{font-size:19px;margin:0 0 7px}
+.tour-card p{font-size:14px;line-height:1.5;color:var(--muted);margin:0}
+.tour-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:17px}
+.tour-actions-right{display:flex;gap:7px}
+.tour-highlight{position:relative!important;z-index:85!important;outline:3px solid #a6e52b!important;outline-offset:3px;border-radius:12px;box-shadow:0 0 0 7px rgba(166,229,43,.18)!important}
+@keyframes tour-rise{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
+@media(min-width:700px){.tour-card{left:auto;right:24px;bottom:24px}}

@@ -1,5 +1,5 @@
 /* =====================================================================
-   app.js — controlador principal (Con activador privado de Demo)
+   app.js — controlador principal
    ===================================================================== */
 'use strict';
 
@@ -10,6 +10,36 @@ function rangoEtapa(codigo) {
   return { diaDesde: null, diaHasta: null };
 }
 
+const Splash = {
+  value: 0,
+  timer: null,
+  start() {
+    const fill = document.getElementById('splash-progress-fill');
+    const label = document.getElementById('splash-progress-value');
+    const message = document.getElementById('splash-progress-message');
+    const paint = () => {
+      if (fill) fill.style.width = `${this.value}%`;
+      if (label) label.textContent = `${this.value}%`;
+      if (message) message.textContent = this.value < 35 ? 'Preparando los módulos' : this.value < 70 ? 'Cargando tus registros' : 'Casi listo...';
+    };
+    paint();
+    this.timer = setInterval(() => {
+      if (this.value < 88) { this.value = Math.min(88, this.value + (this.value < 45 ? 7 : 3)); paint(); }
+    }, 90);
+  },
+  finish() {
+    clearInterval(this.timer);
+    this.value = 100;
+    const fill = document.getElementById('splash-progress-fill');
+    const label = document.getElementById('splash-progress-value');
+    const message = document.getElementById('splash-progress-message');
+    if (fill) fill.style.width = '100%';
+    if (label) label.textContent = '100%';
+    if (message) message.textContent = '¡Todo listo!';
+    setTimeout(() => document.body.classList.add('app-ready'), 420);
+  }
+};
+
 const App = {
   /* ---------- Render ---------- */
   render() {
@@ -17,6 +47,7 @@ const App = {
     document.getElementById('view').innerHTML = Views[UI.tab]();
     document.getElementById('nav').innerHTML = Views.nav();
     App.sync();
+    if (typeof Notifications !== 'undefined') Notifications.check();
   },
 
   go(tab) { UI.tab = tab; App.render(); window.scrollTo(0, 0); },
@@ -83,10 +114,14 @@ const App = {
     share: () => { const l = Store.lote(); if (l) Views.modalShare(l); },
     copyShare: () => Share.copiar(document.getElementById('share-text').value),
     waShare: () => Share.whatsapp(document.getElementById('share-text').value),
-    cargarDemo: () => {
-      if (!confirm('Esto REEMPLAZA tus datos actuales por datos de ejemplo (3 ciclos cerrados y 1 en curso). Exporta un respaldo antes si no quieres perderlos. ¿Continuar?')) return;
-      App.instalarDemo();
-    },
+    refreshRate: () => RateService.refresh(true),
+    enableNotifications: () => Notifications.enable(),
+    updateNow: () => { Store.save(); location.reload(); },
+    startTour: () => AppTour.start(),
+    tourNext: () => AppTour.next(),
+    tourPrev: () => AppTour.prev(),
+    tourExit: () => AppTour.exit(),
+    restoreLocalBackup: () => { if (!confirm('Se reemplazarán los datos actuales por el respaldo local anterior. El estado actual se conservará en una copia de seguridad previa. ¿Continuar?')) return; try { Store.restoreLocalBackup(); App.render(); Utils.toast('Respaldo local restaurado'); } catch (e) { Utils.toast('No se pudo restaurar el respaldo local'); } },
     exportar: () => { Store.exportJSON(); Utils.toast('Respaldo descargado'); },
 
     usarProducto(el) { UI.usoProducto = el.dataset.id; UI.regTab = 'uso'; App.go('registro'); },
@@ -112,7 +147,7 @@ const App = {
     delGasto(el) {
       if (!confirm('¿Eliminar este gasto? Si descontó inventario, la cantidad se devuelve.')) return;
       const s = Store.state, g = s.gastos.find(x => x.id === el.dataset.id);
-      if (g && g.productoId && g.cantidad) { const p = Store.producto(g.productoId); if (p) p.stock += g.cantidad; }
+      if (g && g.productoId && g.cantidad) { const p = Store.producto(g.productoId); if (p) { p.stock += g.cantidad; Store.registrarMovimiento({ productoId: p.id, tipo: 'reversion', delta: g.cantidad, fecha: Utils.today(), unidad: p.unidad, detalle: 'Reversión de gasto eliminado' }); } }
       s.gastos = s.gastos.filter(x => x.id !== el.dataset.id);
       Store.save(); App.render();
     },
@@ -139,76 +174,6 @@ const App = {
       ['gastos', 'bajas', 'pesajes', 'raciones'].forEach(k => { s[k] = s[k].filter(x => x.loteId !== id); });
       Store.normalize(); Store.save(); App.render();
     }
-  },
-
-  /* ---------- Datos de EJEMPLO: 3 ciclos cerrados con historia + 1 en curso ---------- */
-  instalarDemo() {
-    const hoy = Utils.today(), tasa = 45.50;
-    const B = Store.blank();
-    B.tasa = { valor: tasa, fecha: hoy };
-
-    /** Crea un ciclo terminado con alimento por etapa, bajas, peso final y notas */
-    const ciclo = (o) => {
-      const id = o.id, ini = Utils.addDays(hoy, -o.hace), fin = Utils.addDays(ini, o.dias);
-      B.lotes.push({
-        id, tipo: 'lote', nombre: o.nombre, fechaInicio: ini, fechaFin: fin, cantidadInicial: o.cant,
-        precioCompra: o.compra, pesoInicial: o.pesoIni, pesoFinalVivo: o.vivo, pesoFinalCanal: o.canal, notasCalidad: o.notas
-      });
-      (o.muertes || []).forEach(d => B.bajas.push({ id: id + '-b' + d, loteId: id, fecha: Utils.addDays(ini, d), cantidad: 1, motivo: 'muerte', ingresoUSD: 0, nota: 'Ejemplo' }));
-      const vivosEn = f => Calc.vivosEn({ id, cantidadInicial: o.cant }, f);
-      // kg por cerdo según la guía en cada etapa, multiplicado por el % que realmente se dio
-      const lim = [[0, 45, 'Iniciador'], [46, 105, 'Desarrollo'], [106, o.dias - 1, 'Engorde']];
-      lim.forEach(([a, b, nom], k) => {
-        let guia = 0; for (let d = a; d <= Math.min(b, o.dias - 1); d++) guia += Calc.etapaPorDias(d).kgSugerido;
-        const f = Utils.addDays(ini, Math.min(b, o.dias));
-        const kg = guia * o.ratio * vivosEn(f);
-        if (kg > 0) B.gastos.push({ id: id + '-a' + k, loteId: id, fecha: f, categoria: 'alimento', descripcion: `Etapa ${k + 1}: ${nom} (ejemplo)`,
-          cantidad: +(kg / 40).toFixed(2), unidad: 'sacos', kg: +kg.toFixed(1), costoUSD: +(kg * o.precioKg).toFixed(2), tasa, productoId: '', origen: 'auto' });
-      });
-      B.gastos.push({ id: id + '-v', loteId: id, fecha: Utils.addDays(ini, 20), categoria: 'veterinario', descripcion: 'Vacunas, hierro y desparasitante (ejemplo)',
-        cantidad: 1, unidad: 'unidades', kg: 0, costoUSD: o.vet, tasa, productoId: '', origen: 'directo' });
-      B.pesajes.push({ id: id + '-p1', loteId: id, fecha: Utils.addDays(ini, Math.round(o.dias / 2)), peso: Math.round((o.pesoIni + o.vivo) / 2.3) });
-      B.pesajes.push({ id: id + '-p2', loteId: id, fecha: fin, peso: o.vivo });
-    };
-
-    // Ciclo 1: se dio MUY poco alimento -> cerdos livianos, ciclo largo
-    ciclo({ id: 'demo-c1', nombre: 'Lote 1 (ciclo antiguo)', hace: 540, dias: 178, cant: 10, compra: 250, pesoIni: 15, vivo: 82, canal: 58, ratio: 0.72, precioKg: 0.95, vet: 22, muertes: [40, 92],
-      notas: 'Racioné el alimento por falta de plata. Los cerdos salieron livianos, tardaron más de lo normal y se murieron dos. Próximo lote: ración completa.' });
-    // Ciclo 2: ración completa -> el mejor
-    ciclo({ id: 'demo-c2', nombre: 'Lote 2 (ración completa)', hace: 360, dias: 168, cant: 10, compra: 300, pesoIni: 15, vivo: 112, canal: 84, ratio: 0.95, precioKg: 1.0, vet: 30,
-      notas: 'Ración completa en las 3 etapas, agua limpia y sal mineral al final. Mejor lote hasta ahora: buena ganancia y poca grasa.' });
-    // Ciclo 3: se pasó con el alimento, murió uno al inicio, canal bajo
-    ciclo({ id: 'demo-c3', nombre: 'Lote 3 (exceso de alimento)', hace: 190, dias: 170, cant: 12, compra: 420, pesoIni: 15, vivo: 108, canal: 76, ratio: 1.22, precioKg: 1.05, vet: 28, muertes: [18],
-      notas: 'Me pasé con el alimento y hubo desperdicio en el comedero. Murió un lechón en las primeras semanas. Salieron con más grasa.' });
-
-    // Ciclo 4: EN CURSO (con inventario y raciones automáticas)
-    const ini4 = Utils.addDays(hoy, -60);
-    B.lotes.push({ id: 'demo-lote-1', tipo: 'lote', nombre: 'Lote 4 (en curso)', fechaInicio: ini4, fechaFin: '', cantidadInicial: 10, precioCompra: 360, pesoInicial: 15 });
-    B.loteActivoId = 'demo-lote-1';
-    B.inventario = [
-      { id: 'prod-iniciador', nombre: 'Saco Iniciador (40 kg)', categoria: 'Alimento', unidad: 'sacos', kgPorUnidad: 40, stock: 12, minimo: 2, costoProm: 40 },
-      { id: 'prod-engorde', nombre: 'Saco Engorde / Desarrollo (40 kg)', categoria: 'Alimento', unidad: 'sacos', kgPorUnidad: 40, stock: 15, minimo: 2, costoProm: 38 },
-      { id: 'prod-finalizador', nombre: 'Saco Finalizador (40 kg)', categoria: 'Alimento', unidad: 'sacos', kgPorUnidad: 40, stock: 10, minimo: 2, costoProm: 36 },
-      { id: 'prod-vitamina', nombre: 'Frasco Hierro + Vitamina B12 (100 ml)', categoria: 'Vitamina', unidad: 'ml', kgPorUnidad: 1, stock: 80, minimo: 15, costoProm: 0.12 },
-      { id: 'prod-desparasitante', nombre: 'Frasco Ivermectina Desparasitante (50 ml)', categoria: 'Medicina', unidad: 'ml', kgPorUnidad: 1, stock: 40, minimo: 10, costoProm: 0.16 },
-      { id: 'prod-sal', nombre: 'Sal Mineral (kg)', categoria: 'Otros', unidad: 'kg', kgPorUnidad: 1, stock: 8, minimo: 2, costoProm: 0.50 }
-    ];
-    const rac = (id, prod, kg, d1, d2) => ({ id, loteId: 'demo-lote-1', productoId: prod, kgPorAnimal: kg, diaDesde: d1, diaHasta: d2, desde: ini4, aplicadoHasta: Utils.addDays(ini4, -1), activa: true });
-    B.raciones = [rac('rac-1', 'prod-iniciador', 0.8, 0, 45), rac('rac-2', 'prod-engorde', 1.8, 46, 105), rac('rac-3', 'prod-finalizador', 2.6, 106, 180)];
-    B.gastos.push(
-      { id: 'g4-1', loteId: 'demo-lote-1', fecha: Utils.addDays(ini4, 3), categoria: 'veterinario', descripcion: 'Frasco Hierro + Vitamina B12 · 2 ml por lechón', cantidad: 20, unidad: 'ml', kg: 0, costoUSD: 2.40, tasa, productoId: 'prod-vitamina', origen: 'manual' },
-      { id: 'g4-2', loteId: 'demo-lote-1', fecha: Utils.addDays(ini4, 15), categoria: 'veterinario', descripcion: 'Ivermectina · 1 ml por lechón', cantidad: 10, unidad: 'ml', kg: 0, costoUSD: 1.60, tasa, productoId: 'prod-desparasitante', origen: 'manual' });
-    B.pesajes.push({ id: 'p4-1', loteId: 'demo-lote-1', fecha: Utils.addDays(ini4, 30), peso: 26 }, { id: 'p4-2', loteId: 'demo-lote-1', fecha: hoy, peso: 44 });
-
-    Store.state = B;
-    Store.normalize();
-    Feed.aplicar();
-    Store.save();
-    UI.closeModal();
-    UI.tab = 'ciclos';
-    App.render();
-    window.scrollTo(0, 0);
-    Utils.toast('Ejemplo cargado: 3 ciclos cerrados + 1 en curso');
   },
 
   /* ---------- Envío de formularios (data-form) ---------- */
@@ -252,21 +217,12 @@ const App = {
     },
 
     tasa(f) {
-      const raw = new FormData(f).get('valor').trim();
-      // Códigos privados solo para ti: 9999 activa el Demo, 0000 borra todo de fábrica
-      if (raw === '9999') { App.instalarDemo(); return; }
-      if (raw === '0000') {
-        try { localStorage.removeItem(Store.KEY); localStorage.removeItem(Store.OLD_KEY); } catch (e) { /* sin acceso */ }
-        Store.state = Store.blank();
-        UI.tab = 'panel'; UI.regTab = 'uso'; UI.usoProducto = '';
-        Store.save(); UI.closeModal(); App.render(); Utils.toast('Datos reiniciados de fábrica');
-        return;
-      }
-
-      const v = num(raw);
-      if (v <= 0) return Utils.toast('Ingresa una tasa válida');
-      Store.state.tasa = { valor: v, fecha: Utils.today() };
-      Store.save(); UI.closeModal(); Utils.toast('Tasa actualizada'); App.render();
+      const v = num(new FormData(f).get('valor'));
+      if (!Number.isFinite(v) || v <= 0) return Utils.toast('Ingresa una tasa válida');
+      const fechaTasa = Utils.today();
+      Store.state.tasa = { ...Store.state.tasa, valor: v, fecha: fechaTasa, fuente: 'Manual', metodo: 'manual', actualizadoEn: new Date().toISOString() };
+      RateService.addHistory(Store.state.tasa);
+      Store.save(); UI.closeModal(); Utils.toast('Tasa manual guardada'); App.render();
     },
 
     /** Uso MANUAL de inventario (Soporta dosis pequeñas en ml y kilos de un saco) */
@@ -281,6 +237,7 @@ const App = {
       if (cant > p.stock && !confirm(`Solo quedan ${dec(p.stock, 2)} ${p.unidad} en inventario. ¿Descontar lo que queda?`)) return;
       const usada = Math.min(cant, p.stock);
       p.stock = Math.max(0, p.stock - usada);
+      Store.registrarMovimiento({ productoId: p.id, tipo: 'consumo_manual', delta: -usada, fecha: d.fecha, unidad: p.unidad, detalle: 'Uso manual' });
       UI.usoProducto = p.id;
 
       const descExtra = esKgDeSaco ? ` (${dec(cantInput, 2)} kg)` : '';
@@ -369,10 +326,9 @@ const App = {
       } else {
         const stock = num(d.stock);
         const costoTotal = num(d.costoInicial);
-        Store.state.inventario.push({
-          id: Utils.uid(), nombre: d.nombre.trim(), categoria: d.categoria, unidad: d.unidad, kgPorUnidad: kgPU,
-          stock, minimo: num(d.minimo), costoProm: stock > 0 ? costoTotal / stock : 0
-        });
+        const nuevo = { id: Utils.uid(), nombre: d.nombre.trim(), categoria: d.categoria, unidad: d.unidad, kgPorUnidad: kgPU, stock, minimo: num(d.minimo), costoProm: stock > 0 ? costoTotal / stock : 0 };
+        Store.state.inventario.push(nuevo);
+        if (stock > 0) Store.registrarMovimiento({ productoId: nuevo.id, tipo: 'saldo_inicial', delta: stock, fecha: Utils.today(), unidad: nuevo.unidad, detalle: 'Inventario inicial' });
       }
       Store.save(); UI.closeModal(); Utils.toast('Producto guardado correctamente'); App.render();
     },
@@ -384,7 +340,8 @@ const App = {
       const valorPrevio = p.stock * (p.costoProm || 0);
       p.stock += cant;
       p.costoProm = (valorPrevio + costo) / p.stock;
-      Store.state.compras.push({ id: Utils.uid(), productoId: p.id, fecha: d.fecha, cantidad: cant, costoUSD: costo });
+      Store.state.compras.push({ id: Utils.uid(), productoId: p.id, fecha: d.fecha, cantidad: cant, costoUSD: costo, tasa: Store.state.tasa.valor || 0 });
+      Store.registrarMovimiento({ productoId: p.id, tipo: 'compra', delta: cant, fecha: d.fecha, unidad: p.unidad, costoUSD: costo, detalle: 'Compra de inventario' });
       Store.save(); UI.closeModal(); Utils.toast('Inventario actualizado'); App.render();
     }
   },
@@ -433,7 +390,8 @@ const App = {
 
     document.addEventListener('input', () => App.sync());
 
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) App.aplicarRaciones(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { App.aplicarRaciones(); RateService.refresh(false); Notifications.check(); if (App._swRegistration) App._swRegistration.update().catch(() => {}); } });
+    window.addEventListener('online', () => { RateService.refresh(true); if (App._swRegistration) App._swRegistration.update().catch(() => {}); Utils.toast('Conexión recuperada'); });
   },
 
   importar(input) {
@@ -454,87 +412,74 @@ const App = {
     const r = Feed.aplicar();
     if (r.dias) { App.render(); Utils.toast(`Ración diaria aplicada (${r.dias} día${r.dias > 1 ? 's' : ''})`); }
     if (r.faltante) setTimeout(() => Utils.toast('Alimento insuficiente: registra una compra'), 2800);
+    Notifications.check();
   },
 
   pwa() {
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-      const tenia = !!navigator.serviceWorker.controller;
+      const alreadyInstalled = !!navigator.serviceWorker.controller;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (tenia && !App._recargado) { App._recargado = true; location.reload(); }   // toma la versión nueva sola
+        if (!alreadyInstalled || App._updateShown) return;
+        App._updateShown = true;
+        const banner = document.getElementById('update-banner');
+        if (banner) banner.hidden = false;
+        else Utils.toast('AgroControl se actualizó. Cierra y vuelve a abrir si no ves los cambios.');
       });
-      navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+      navigator.serviceWorker.register('./sw.js').then(reg => {
+        App._swRegistration = reg;
+        reg.update().catch(() => {});
+        // Si ya hay una versión esperando, el usuario puede aplicarla sin perder formularios abiertos.
+        if (reg.waiting) { const b = document.getElementById('update-banner'); if (b) b.hidden = false; }
+      }).catch(() => {});
     }
   },
 
   init() {
+    Splash.start();
     Store.load();
     App.bind();
     App.render();
     App.aplicarRaciones();
     App.pwa();
-    setInterval(() => App.aplicarRaciones(), 10 * 60 * 1000);
+    RateService.refresh(false);
+    Notifications.check();
+    setInterval(() => { App.aplicarRaciones(); RateService.refresh(false); if (App._swRegistration) App._swRegistration.update().catch(() => {}); }, 30 * 60 * 1000);
+    // El progreso llega al 100% cuando la app ya terminó su inicialización local.
+    setTimeout(() => Splash.finish(), 1350);
   }
 };
 
+
+/* ---------- Recorrido interactivo de bienvenida ---------- */
+const AppTour = {
+  steps: [
+    { tab:'panel', title:'Tu Panel principal', body:'Aquí tienes el resumen de tu granja: animales vivos, días de crianza, costos y consumo. Es el punto de partida para revisar cómo marcha tu producción.', target:'panel' },
+    { tab:'registro', title:'Registro diario', body:'Registra alimentación, gastos, pesajes y bajas. Mantener estos datos al día ayuda a que los costos y resultados sean confiables.', target:'registro' },
+    { tab:'inventario', title:'Control de inventario', body:'Agrega alimentos, medicinas y otros insumos. Registra compras y consumos para conocer las existencias y recibir avisos cuando algo esté por agotarse.', target:'inventario' },
+    { tab:'ciclos', title:'Historial de ciclos', body:'Consulta los ciclos finalizados y compara sus resultados, pesos y costos para evaluar el rendimiento de tu granja.', target:'ciclos' },
+    { tab:'lotes', title:'Lotes y animales', body:'Crea un cerdo individual o un lote, selecciona cuál estás manejando y consulta su información. Aquí también encontrarás la guía escrita y las copias de seguridad.', target:'lotes' },
+    { tab:'panel', title:'Tasa BCV y registro activo', body:'En la parte superior puedes consultar la tasa disponible y seleccionar el lote que estás trabajando. Si no hay conexión, se conserva la última tasa válida guardada.', target:'header' }
+  ],
+  index:0,
+  start(){ this.index=0; this.show(); },
+  show(){
+    const step=this.steps[this.index]; UI.tab=step.tab; App.render();
+    document.querySelectorAll('.tour-highlight').forEach(el=>el.classList.remove('tour-highlight'));
+    const target=step.target==='header'?document.querySelector('.topbar'):document.querySelector(`#nav [data-tab="${step.target}"]`);
+    if(target){ target.classList.add('tour-highlight'); target.scrollIntoView({block:'nearest',behavior:'smooth'}); }
+    const root=document.getElementById('tour-root');
+    root.innerHTML=`<div class="tour-scrim"></div><section class="tour-card" role="dialog" aria-modal="true" aria-label="Recorrido de AgroControl">
+      <div class="tour-top"><span>RECORRIDO GUIADO</span><b>${this.index+1} de ${this.steps.length}</b></div>
+      <div class="tour-progress"><i style="width:${((this.index+1)/this.steps.length)*100}%"></i></div>
+      <h2>${step.title}</h2><p>${step.body}</p><div class="tour-actions">
+      <button class="btn secondary sm" data-action="tourExit">Salir</button><div class="tour-actions-right">
+      ${this.index?'<button class="btn secondary sm" data-action="tourPrev">Anterior</button>':''}
+      <button class="btn primary sm" data-action="tourNext">${this.index===this.steps.length-1?'Finalizar':'Siguiente'}</button></div></div></section>`;
+  },
+  next(){ if(this.index>=this.steps.length-1)return this.finish(); this.index++; this.show(); },
+  prev(){ if(this.index>0){this.index--;this.show();} },
+  finish(){ this.exit(); UI.tab='panel'; App.render(); Utils.toast('¡Recorrido completado! Puedes repetirlo desde la Guía.'); },
+  exit(){ document.getElementById('tour-root').innerHTML=''; document.querySelectorAll('.tour-highlight').forEach(el=>el.classList.remove('tour-highlight')); }
+};
+
 App.init();
-/* =====================================================================
-   INSTALADOR DIRECTO DE LA APP (Tarjeta automática al abrir el link)
-   ===================================================================== */
-(function () {
-  // Si ya está abierta como app instalada en el teléfono, no mostrar nada
-  const yaInstalada = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-  if (yaInstalada) return;
-
-  let eventoInstalar = null;
-
-  function crearTarjetaDescarga() {
-    if (document.getElementById('agro-install-card')) return;
-
-    const card = document.createElement('div');
-    card.id = 'agro-install-card';
-    card.style.cssText = 'position:fixed; left:12px; right:12px; bottom:74px; z-index:9999; background:#14532d; color:#fff; padding:14px; border-radius:14px; box-shadow:0 10px 25px rgba(0,0,0,0.35); display:flex; align-items:center; justify-content:space-between; gap:12px; font-family:sans-serif;';
-    card.innerHTML = `
-      <div style="min-width:0">
-        <div style="font-weight:700; font-size:14px; margin-bottom:2px">📲 Descargar AgroControl</div>
-        <div style="font-size:12px; opacity:0.9; line-height:1.25">Instálala gratis en tu teléfono para usarla sin internet.</div>
-      </div>
-      <div style="display:flex; align-items:center; gap:6px; flex-shrink:0">
-        <button id="btn-instalar-ahora" style="background:#fff; color:#14532d; border:0; border-radius:8px; padding:8px 12px; font-weight:800; font-size:13px; cursor:pointer">Descargar</button>
-        <button id="btn-cerrar-instalar" style="background:transparent; color:#fff; border:0; padding:4px 6px; font-size:16px; opacity:0.8; cursor:pointer">✕</button>
-      </div>
-    `;
-    document.body.appendChild(card);
-
-    document.getElementById('btn-cerrar-instalar').onclick = function () {
-      card.remove();
-    };
-
-    document.getElementById('btn-instalar-ahora').onclick = async function () {
-      if (eventoInstalar) {
-        eventoInstalar.prompt();
-        const res = await eventoInstalar.userChoice;
-        if (res.outcome === 'accepted') card.remove();
-        eventoInstalar = null;
-      } else {
-        alert('Para finalizar la descarga en este navegador:\n\n1. Toca el menú de 3 puntos arriba a la derecha (⋮)\n2. Selecciona "Instalar aplicación" o "Agregar a la pantalla principal".');
-      }
-    };
-  }
-
-  // Captura el instalador nativo de Android/Chrome apenas carga la página
-  window.addEventListener('beforeinstallprompt', function (e) {
-    e.preventDefault();
-    eventoInstalar = e;
-    crearTarjetaDescarga();
-  });
-
-  // Muestra la tarjeta de todas formas a los 1.5 segundos de abrir el link
-  window.addEventListener('load', function () {
-    setTimeout(crearTarjetaDescarga, 1500);
-  });
-
-  window.addEventListener('appinstalled', function () {
-    const card = document.getElementById('agro-install-card');
-    if (card) card.remove();
-  });
-})();

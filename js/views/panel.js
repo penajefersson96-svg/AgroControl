@@ -158,6 +158,18 @@ Views.panel = function () {
         `<div><span><i class="dot ${k}"></i>${t}</span><b class="num">${usd(v)}</b></div>`).join('')}</div>
     </div>`;
 
+  const resultado = c.ingresosVentas - c.total;
+  const finanzas = `
+    <div class="card finance-card">
+      <h2>Historial financiero del registro</h2>
+      <div class="rows">
+        <div><span>Costos acumulados</span><b class="num">${usd(c.total)}</b></div>
+        <div><span>Ingresos por ventas registradas</span><b class="num">${usd(c.ingresosVentas)}</b></div>
+        <div><span>Resultado parcial (ingresos − costos)</span><b class="num ${resultado >= 0 ? 'positive' : 'negative'}">${resultado < 0 ? '−' : ''}${usd(Math.abs(resultado))}</b></div>
+      </div>
+      <p class="hint">Es un resultado parcial del registro activo, no una utilidad neta contable. Los gastos conservan la tasa utilizada al registrarse.</p>
+    </div>`;
+
   return `<div class="stack">
     ${aviso}
     <div class="titleblock">
@@ -172,6 +184,7 @@ Views.panel = function () {
     ${calidad}
     ${rendimiento}
     ${desglose}
+    ${finanzas}
     <button class="btn wa block" data-action="share">${Icons.get('send')}Compartir por WhatsApp</button>
   </div>`;
 };
